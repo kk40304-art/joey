@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Joey 中文拖曳翻譯練習</title>
+<style>
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Arial,"Noto Sans TC",sans-serif;
+    background:linear-gradient(135deg,#fff7df,#e8f5ff);
+    color:#222;
+  }
+  .screen{display:none;min-height:100vh;padding:22px}
+  .active{display:block}
+  .card{
+    max-width:980px;margin:0 auto;background:rgba(255,255,255,.92);
+    border-radius:24px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.12)
+  }
+  h1,h2{margin-top:0}
+  .btn{
+    border:none;border-radius:14px;padding:12px 18px;font-size:18px;
+    background:#1677ff;color:white;cursor:pointer;margin:6px
+  }
+  .btn.secondary{background:#555}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .tip{
+    background:#fff4c2;border-left:6px solid #ffbd2e;
+    padding:12px;border-radius:12px;margin:14px 0
+  }
+  .questionBox{font-size:24px;font-weight:bold;margin:12px 0}
+  .note{color:#666;font-size:15px}
+  .answer{
+    min-height:82px;border:3px dashed #aaa;border-radius:18px;padding:12px;
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fafafa;
+  }
+  .answer.ok{border-color:#19a55a;background:#eefbf3}
+  .answer.bad{border-color:#df3d3d;background:#fff0f0}
+  .bank{
+    min-height:110px;border-radius:18px;padding:12px;margin-top:16px;
+    display:flex;flex-wrap:wrap;gap:10px;background:#f0f4ff;border:1px solid #dbe4ff
+  }
+  .tile{
+    user-select:none;cursor:grab;border:none;border-radius:14px;
+    background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.16);
+    padding:9px 13px;min-width:62px;text-align:center;font-size:21px;
+    line-height:1.08;
+  }
+  .tile:active{cursor:grabbing}
+  .tile.selected{outline:4px solid #ffbd2e}
+  .pinyin{display:block;font-size:13px;color:#555;margin-top:3px;font-weight:normal}
+  .controls{margin-top:16px}
+  .feedback{font-size:20px;font-weight:bold;margin-top:12px;min-height:30px}
+  .correctAnswer{
+    margin-top:10px;padding:12px;background:#fff;border-radius:14px;
+    border:1px solid #ddd;display:none
+  }
+  .correctLine{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .progress{margin:10px 0;font-size:16px;color:#555}
+  .smallGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+  .rule{background:#f7f7f7;border-radius:14px;padding:12px}
+</style>
+</head>
+<body>
+
+<section id="start" class="screen active">
+  <div class="card">
+    <h1>Welcome, Joey!</h1>
+    <h2>中文拖曳翻譯練習</h2>
+    <div class="tip">
+      目標：練習「有幾個 / 有幾隻」、「和」、「呢」、「S + Adj」、「個 / 隻」、「每個」，也要避免亂放「是」。
+    </div>
+    <div class="smallGrid">
+      <div class="rule"><b>不要亂用 是</b><br>我很高。❌ 我是很高。</div>
+      <div class="rule"><b>數字 + 量詞 + 名詞</b><br>八 + 個 + 人 / 三 + 隻 + 狗</div>
+      <div class="rule"><b>幾 要分開</b><br>幾 + 個 + 人 / 幾 + 隻 + 貓</div>
+      <div class="rule"><b>呢 = follow up</b><br>我很好，你呢？</div>
+    </div>
+    <button class="btn" onclick="startGame()">Start</button>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <div class="card">
+    <div class="progress" id="progress"></div>
+    <div class="note" id="focus"></div>
+    <div class="questionBox" id="question"></div>
+    <div class="note">Drag or tap the Chinese blocks into the answer box. Tap a block in the answer box to remove it.</div>
+    <h3>Your answer</h3>
+    <div class="answer" id="answer" ondragover="event.preventDefault()" ondrop="dropToAnswer(event)"></div>
+    <h3>Word bank</h3>
+    <div class="bank" id="bank" ondragover="event.preventDefault()" ondrop="dropToBank(event)"></div>
+    <div class="controls">
+      <button class="btn" onclick="checkAnswer()">Check</button>
+      <button class="btn secondary" onclick="clearAnswer()">Clear</button>
+      <button class="btn secondary" id="nextBtn" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+    <div class="feedback" id="feedback"></div>
+    <div class="correctAnswer" id="correctBox">
+      <b>Correct answer:</b>
+      <div class="correctLine" id="correctLine"></div>
+    </div>
+  </div>
+</section>
+
+<section id="end" class="screen">
+  <div class="card">
+    <h1>Finished!</h1>
+    <h2 id="scoreText"></h2>
+    <div id="finalMsg" class="tip"></div>
+    <button class="btn" onclick="restart()">Play again</button>
+  </div>
+</section>
+
+<script>
+const W = {
+  "我":["我","wǒ"],"你":["你","nǐ"],"他":["他","tā"],"她":["她","tā"],"家":["家","jiā"],
+  "有":["有","yǒu"],"幾":["幾","jǐ"],"個":["個","gè"],"隻":["隻","zhī"],
+  "一":["一","yī"],"二":["二","èr"],"三":["三","sān"],"四":["四","sì"],"五":["五","wǔ"],"六":["六","liù"],"七":["七","qī"],"八":["八","bā"],
+  "人":["人","rén"],"狗":["狗","gǒu"],"貓":["貓","māo"],"老師":["老師","lǎoshī"],"學生":["學生","xuéshēng"],"朋友":["朋友","péngyǒu"],
+  "和":["和","hé"],"呢":["呢","ne"],"叫":["叫","jiào"],"什麼":["什麼","shénme"],"名字":["名字","míngzi"],
+  "是":["是","shì"],"很":["很","hěn"],"高":["高","gāo"],"大":["大","dà"],"小":["小","xiǎo"],"漂亮":["漂亮","piàoliang"],"好":["好","hǎo"],
+  "每":["每","měi"],"吃":["吃","chī"],"喝":["喝","hē"],"看":["看","kàn"],"去":["去","qù"],"買":["買","mǎi"],"跑":["跑","pǎo"],"說":["說","shuō"],
+  "水":["水","shuǐ"],"飯":["飯","fàn"],"書":["書","shū"],"車":["車","chē"],"學校":["學校","xuéxiào"],"中文":["中文","Zhōngwén"],
+  "嗎":["嗎","ma"],"不":["不","bù"],"也":["也","yě"]
+};
+
+const questions = [
+  {en:"What is your name?", focus:"你叫什麼名字：不要用 是。", ans:["你","叫","什麼","名字"], extra:["是","有","個","狗","吃","水"]},
+  {en:"My name is Joey.", focus:"名字可以用 叫。", ans:["我","叫","Joey"], custom:{"Joey":["Joey",""]}, extra:["是","很","個","狗","喝","書"]},
+  {en:"How many people are in your family?", focus:"有 + 幾 + 個 + 人。幾、個、人要分開。", ans:["你","家","有","幾","個","人"], extra:["是","隻","狗","貓","吃","看"]},
+  {en:"There are eight people in my family.", focus:"數字 + 個 + 人。", ans:["我","家","有","八","個","人"], extra:["是","隻","狗","每","喝","車"]},
+  {en:"How many dogs do you have?", focus:"狗用 隻，不用 個。", ans:["你","有","幾","隻","狗"], extra:["是","個","人","家","吃","水"]},
+  {en:"I have three dogs.", focus:"三 + 隻 + 狗。", ans:["我","有","三","隻","狗"], extra:["是","個","人","呢","買","飯"]},
+  {en:"How many cats does he have?", focus:"貓用 隻。", ans:["他","有","幾","隻","貓"], extra:["是","個","人","和","跑","書"]},
+  {en:"He has two cats.", focus:"二 + 隻 + 貓。", ans:["他","有","二","隻","貓"], extra:["是","個","人","叫","去","學校"]},
+  {en:"I have a dog and a cat.", focus:"和 = and。動物用 隻。", ans:["我","有","一","隻","狗","和","一","隻","貓"], extra:["是","個","人","很","吃","中文"]},
+  {en:"I am tall.", focus:"S + 很 + Adj，不要說 我是很高。", ans:["我","很","高"], extra:["是","有","個","狗","喝","水"]},
+  {en:"She is pretty.", focus:"S + 很 + Adj。", ans:["她","很","漂亮"], extra:["是","有","隻","貓","看","書"]},
+  {en:"The dog is big.", focus:"狗很大，不要用 是。", ans:["狗","很","大"], extra:["是","有","個","人","買","飯"]},
+  {en:"The cat is small.", focus:"貓很小，不要用 是。", ans:["貓","很","小"], extra:["是","有","隻","狗","跑","車"]},
+  {en:"I am not a dog.", focus:"身分/類別才用 是。", ans:["我","不","是","狗"], extra:["很","有","個","隻","喝","水"]},
+  {en:"I am a teacher.", focus:"身分可以用 是。", ans:["我","是","老師"], extra:["很","有","個","狗","吃","飯"]},
+  {en:"I am a student.", focus:"身分可以用 是。", ans:["我","是","學生"], extra:["很","有","隻","貓","看","書"]},
+  {en:"I am fine. And you?", focus:"呢 = follow up question。", ans:["我","很","好","你","呢"], extra:["是","有","個","狗","買","車"]},
+  {en:"He is my friend.", focus:"身分/關係可以用 是。", ans:["他","是","我","朋友"], extra:["很","有","隻","貓","喝","水"]},
+  {en:"Every person has a name.", focus:"每 + 個 + 人。", ans:["每","個","人","有","名字"], extra:["是","隻","狗","吃","飯","去"]},
+  {en:"Every dog is big.", focus:"每 + 隻 + 狗。", ans:["每","隻","狗","很","大"], extra:["是","個","人","有","看","書"]}
+];
+
+let current = 0, score = 0, answered = false, dragId = null;
+
+function tileHTML(word){
+  const data = W[word] || [word,""];
+  const py = data[1] ? `<span class="pinyin">${data[1]}</span>` : "";
+  return `${data[0]}${py}`;
+}
+function makeTile(word, origin){
+  const el = document.createElement("button");
+  el.className = "tile";
+  el.type = "button";
+  el.draggable = true;
+  el.dataset.word = word;
+  el.dataset.origin = origin;
+  el.innerHTML = tileHTML(word);
+  el.addEventListener("dragstart", e => {
+    dragId = Math.random().toString(36).slice(2);
+    el.dataset.dragid = dragId;
+    e.dataTransfer.setData("text/plain", dragId);
+  });
+  el.addEventListener("click", () => {
+    if(el.parentElement.id === "bank") document.getElementById("answer").appendChild(el);
+    else document.getElementById("bank").appendChild(el);
+    resetFeedbackOnly();
+  });
+  return el;
+}
+function shuffle(arr){
+  return arr.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+}
+function startGame(){
+  document.getElementById("start").classList.remove("active");
+  document.getElementById("game").classList.add("active");
+  loadQuestion();
+}
+function loadQuestion(){
+  answered = false;
+  const q = questions[current];
+  if(q.custom){ Object.assign(W, q.custom); }
+  document.getElementById("progress").textContent = `Question ${current+1} / ${questions.length}   Score: ${score}`;
+  document.getElementById("focus").textContent = q.focus;
+  document.getElementById("question").textContent = q.en;
+  document.getElementById("answer").innerHTML = "";
+  document.getElementById("answer").className = "answer";
+  document.getElementById("bank").innerHTML = "";
+  document.getElementById("feedback").textContent = "";
+  document.getElementById("correctBox").style.display = "none";
+  document.getElementById("correctLine").innerHTML = "";
+  document.getElementById("nextBtn").disabled = true;
+  const words = shuffle([...q.ans, ...q.extra]);
+  words.forEach(w => document.getElementById("bank").appendChild(makeTile(w, "bank")));
+}
+function resetFeedbackOnly(){
+  if(!answered){
+    document.getElementById("answer").className = "answer";
+    document.getElementById("feedback").textContent = "";
+    document.getElementById("correctBox").style.display = "none";
+  }
+}
+function findDraggedTile(id){
+  return [...document.querySelectorAll(".tile")].find(t => t.dataset.dragid === id);
+}
+function dropToAnswer(e){
+  e.preventDefault();
+  const id = e.dataTransfer.getData("text/plain");
+  const tile = findDraggedTile(id);
+  if(tile) document.getElementById("answer").appendChild(tile);
+  resetFeedbackOnly();
+}
+function dropToBank(e){
+  e.preventDefault();
+  const id = e.dataTransfer.getData("text/plain");
+  const tile = findDraggedTile(id);
+  if(tile) document.getElementById("bank").appendChild(tile);
+  resetFeedbackOnly();
+}
+function clearAnswer(){
+  [...document.getElementById("answer").children].forEach(t => document.getElementById("bank").appendChild(t));
+  resetFeedbackOnly();
+}
+function checkAnswer(){
+  if(answered) return;
+  const q = questions[current];
+  const chosen = [...document.getElementById("answer").children].map(t=>t.dataset.word);
+  const correct = q.ans;
+  const ok = chosen.length === correct.length && chosen.every((w,i)=>w===correct[i]);
+  const ansBox = document.getElementById("answer");
+  const fb = document.getElementById("feedback");
+  if(ok){
+    score += 5;
+    ansBox.className = "answer ok";
+    fb.textContent = "✅ Correct!";
+  }else{
+    ansBox.className = "answer bad";
+    fb.textContent = "❌ Not yet. Look at the correct answer.";
+    showCorrect(correct);
+  }
+  answered = true;
+  document.getElementById("nextBtn").disabled = false;
+  document.getElementById("progress").textContent = `Question ${current+1} / ${questions.length}   Score: ${score}`;
+}
+function showCorrect(words){
+  const line = document.getElementById("correctLine");
+  line.innerHTML = "";
+  words.forEach(w => {
+    const span = document.createElement("span");
+    span.className = "tile";
+    span.style.cursor = "default";
+    span.innerHTML = tileHTML(w);
+    line.appendChild(span);
+  });
+  document.getElementById("correctBox").style.display = "block";
+}
+function nextQuestion(){
+  current++;
+  if(current >= questions.length){
+    endGame();
+  }else{
+    loadQuestion();
+  }
+}
+function endGame(){
+  document.getElementById("game").classList.remove("active");
+  document.getElementById("end").classList.add("active");
+  const max = questions.length * 5;
+  document.getElementById("scoreText").textContent = `Score: ${score} / ${max}`;
+  document.getElementById("finalMsg").textContent =
+    score >= max*0.8 ? "Great job! You understand the basic sentence patterns." :
+    "Practice again. Focus on 是, measure words, and 幾 + measure word + noun.";
+}
+function restart(){
+  current = 0; score = 0; answered = false;
+  document.getElementById("end").classList.remove("active");
+  document.getElementById("game").classList.add("active");
+  loadQuestion();
+}
+</script>
+</body>
+</html>
